@@ -1,0 +1,11 @@
+@PrimePayAPITesting_HostAddress = http://localhost:5068
+
+GET {{PrimePayAPITesting_HostAddress}}/openapi/v1.json
+Accept: application/json
+
+###
+
+GET {{PrimePayAPITesting_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###
