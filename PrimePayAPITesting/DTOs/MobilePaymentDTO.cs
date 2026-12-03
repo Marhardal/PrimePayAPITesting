@@ -30,4 +30,11 @@ namespace PrimePayAPITesting.DTOs
     string? LastName = null,
     string? CallbackUrl = null,
     Dictionary<string, string>? Metadata = null);
+
+    public record refundableDTO
+    {
+        List<MobilePaymentDTO> data { get; init; } = new();
+
+        decimal refundable = 0m;
+    }
 }

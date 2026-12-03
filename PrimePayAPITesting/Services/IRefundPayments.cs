@@ -8,6 +8,8 @@ namespace PrimePayAPITesting.Services
 
         Task<MobilePaymentDTO> GetRefund(string reference, CancellationToken cancellation = default);
 
+        Task<refundableDTO> GetRefundable(string reference, CancellationToken cancellation = default);
+
     }
 
 }
