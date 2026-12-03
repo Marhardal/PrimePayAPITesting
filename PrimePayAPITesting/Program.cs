@@ -69,6 +69,23 @@ app.MapGet("/payment", async (IMobilePayments mobilePayments, string reference, 
     }
 });
 
+app.MapGet("/payment/orderid", async (IMobilePayments mobilePayments, string OrderID, CancellationToken ct) => {
+    if (string.IsNullOrWhiteSpace(OrderID))
+    {
+        return Results.BadRequest("reference is required.");
+    }
+
+    try
+    {
+        var payment = await mobilePayments.GetPaymentByOrderID(OrderID, ct);
+        return Results.Ok(payment);
+    }
+    catch (PrimePayApiException ex)
+    {
+        return PrimePayError(ex);
+    }
+});
+
 app.UseHttpsRedirection();
 
 app.UseAuthorization();

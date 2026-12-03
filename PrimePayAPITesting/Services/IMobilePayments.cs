@@ -10,5 +10,7 @@ namespace PrimePayAPITesting.Services
 
         Task<MobilePaymentDTO> GetPayment(string refID, CancellationToken cancellation = default);
 
+        Task<MobilePaymentDTO> GetPaymentByOrderID(string OrderID, CancellationToken cancellation = default);
+
     }
 }

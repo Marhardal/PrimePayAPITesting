@@ -1,8 +1,9 @@
-﻿using System.Net.Http.Headers;
+﻿using PrimePayAPITesting.DTOs;
+using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
-using PrimePayAPITesting.DTOs;
+using System.Text.Json.Nodes;
 
 namespace PrimePayAPITesting.Services
 {
@@ -69,6 +70,34 @@ namespace PrimePayAPITesting.Services
 
             // The reference goes in the path; GETs need no body or Idempotency-Key.
             using var request = new HttpRequestMessage(HttpMethod.Get, "v1/payments/" + Uri.EscapeDataString(refID));
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _secretKey);
+
+            using var response = await _httpClient.SendAsync(request, cancellation);
+            var responseBody = await response.Content.ReadAsStringAsync(cancellation);
+
+            if (!response.IsSuccessStatusCode)
+            {
+                throw new PrimePayApiException(response.StatusCode, responseBody, JsonOptions);
+            }
+
+            // Accept either the bare payment object or one wrapped as { "data": { ... } }.
+            using var doc = JsonDocument.Parse(responseBody);
+            var payload = doc.RootElement.TryGetProperty("data", out var data) && data.ValueKind == JsonValueKind.Object
+                ? data
+                : doc.RootElement;
+
+            return payload.Deserialize<MobilePaymentDTO>(JsonOptions)
+                ?? throw new JsonException($"PrimePay returned an empty mobile payment response: {responseBody}");
+        }
+
+        public async Task<MobilePaymentDTO> GetPaymentByOrderID(string OrderID, CancellationToken cancellation = default)
+        {
+            ArgumentException.ThrowIfNullOrWhiteSpace(OrderID);
+
+            // The reference goes in the path; GETs need no body or Idempotency-Key.
+            using var request = new HttpRequestMessage(HttpMethod.Get, "v1/payments/" + Uri.EscapeDataString(OrderID)){
+                Content = new StringContent(OrderID, Encoding.UTF8, "application/json")
+            };
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _secretKey);
 
             using var response = await _httpClient.SendAsync(request, cancellation);
