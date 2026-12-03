@@ -65,11 +65,11 @@ namespace PrimePayAPITesting.Services
 
         public async Task<MobilePaymentDTO> GetPayment(string refID, CancellationToken cancellation = default)
         {
-            //var jsonBody = JsonSerializer.Serialize(requestDTO, JsonOptions);
-            using var request = new HttpRequestMessage(HttpMethod.Get, "v1/payments/mobile-money");
+            ArgumentException.ThrowIfNullOrWhiteSpace(refID);
+
+            // The reference goes in the path; GETs need no body or Idempotency-Key.
+            using var request = new HttpRequestMessage(HttpMethod.Get, "v1/payments/" + Uri.EscapeDataString(refID));
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _secretKey);
-            request.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString());
-            //request.Headers.Add("Secret-key", _secretKey);
 
             using var response = await _httpClient.SendAsync(request, cancellation);
             var responseBody = await response.Content.ReadAsStringAsync(cancellation);

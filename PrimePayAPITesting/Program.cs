@@ -1,6 +1,7 @@
 using PrimePayAPITesting.DTOs;
 using PrimePayAPITesting.Services;
 using Scalar.AspNetCore;
+using System.Diagnostics.Metrics;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -44,6 +45,23 @@ app.MapGet("/operators", async (IMobilePayments mobilePayments, string country, 
     {
         var operators = await mobilePayments.Operators(country, ct);
         return Results.Ok(operators);
+    }
+    catch (PrimePayApiException ex)
+    {
+        return PrimePayError(ex);
+    }
+});
+
+app.MapGet("/payment", async (IMobilePayments mobilePayments, string reference, CancellationToken ct) => {
+    if (string.IsNullOrWhiteSpace(reference))
+    {
+        return Results.BadRequest("reference is required.");
+    }
+
+    try
+    {
+        var payment = await mobilePayments.GetPayment(reference, ct);
+        return Results.Ok(payment);
     }
     catch (PrimePayApiException ex)
     {
