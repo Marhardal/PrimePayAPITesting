@@ -16,6 +16,9 @@ namespace PrimePayAPITesting.Services
         private readonly string _secretKey;
 
         private readonly IConfiguration _configuration;
+
+        private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
+
         public MobilePayments(IConfiguration configuration)
         {
             _configuration = configuration;
@@ -51,23 +54,47 @@ namespace PrimePayAPITesting.Services
 
         public async Task<List<OperatorDTO>> Operators(string country)
         {
-            var url = string.Concat(_baseUrl, "/mobile-money/operators");
+            // GET requests shouldn't carry a body; send the filter as a query string.
+            var url = string.Concat(_baseUrl, "/mobile-money/operators?country=", Uri.EscapeDataString(country));
 
-            var body = new
-            {
-                country
-            };
-
-            var jsonBody = JsonSerializer.Serialize(body);
-
-            var request = new HttpRequestMessage(HttpMethod.Post, url)
-            {
-                Content = new StringContent(jsonBody, Encoding.UTF8, "application/json")
-            };
+            using var request = new HttpRequestMessage(HttpMethod.Get, url);
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _secretKey);
-            var response = await _httpClient.SendAsync(request, CancellationToken.None);
+            request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
+
+            using var response = await _httpClient.SendAsync(request, CancellationToken.None);
             var responseBody = await response.Content.ReadAsStringAsync();
-            var operators = JsonSerializer.Deserialize<List<OperatorDTO>>(responseBody);
+
+            if (!response.IsSuccessStatusCode)
+            {
+                throw new HttpRequestException(
+                    $"PrimePay operators request failed ({(int)response.StatusCode} {response.StatusCode}): {responseBody}",
+                    null,
+                    response.StatusCode);
+            }
+
+            using var doc = JsonDocument.Parse(responseBody);
+            var root = doc.RootElement;
+
+            // The API may return a bare array or wrap it in an envelope like { "data": [...] }.
+            JsonElement list = root;
+            if (root.ValueKind == JsonValueKind.Object)
+            {
+                list = default;
+                foreach (var prop in root.EnumerateObject())
+                {
+                    if (prop.Value.ValueKind == JsonValueKind.Array)
+                    {
+                        list = prop.Value;
+                        break;
+                    }
+                }
+                if (list.ValueKind != JsonValueKind.Array)
+                {
+                    throw new JsonException($"Unexpected operators response shape: {responseBody}");
+                }
+            }
+
+            var operators = list.Deserialize<List<OperatorDTO>>(JsonOptions);
             return operators ?? new List<OperatorDTO>();
         }
     }

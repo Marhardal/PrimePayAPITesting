@@ -1,4 +1,5 @@
 using PrimePayAPITesting.Services;
+using Scalar.AspNetCore;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -7,6 +8,7 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddControllers();
 // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
 builder.Services.AddOpenApi();
+builder.Services.AddScoped<IMobilePayments, MobilePayments>();
 
 var app = builder.Build();
 
@@ -14,6 +16,7 @@ var app = builder.Build();
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
+    app.MapScalarApiReference();
 }
 
 app.MapPost("/mobile-payments", async (IMobilePayments mobilePayments, string mobileNumber, string amount, string currency, string provider, string merchantOrderId) =>
@@ -22,7 +25,7 @@ app.MapPost("/mobile-payments", async (IMobilePayments mobilePayments, string mo
     return Results.Ok(result);
 });
 
-app.MapPost("/operators", async (IMobilePayments mobilePayments, string country) =>
+app.MapGet("/operators", async (IMobilePayments mobilePayments, string country) =>
 {
     var operators = await mobilePayments.Operators(country);
     return Results.Ok(operators);
