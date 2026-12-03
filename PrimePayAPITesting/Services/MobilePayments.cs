@@ -8,7 +8,11 @@ namespace PrimePayAPITesting.Services
 {
     public class MobilePayments : IMobilePayments
     {
-        private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
+        // camelCase, case-insensitive reads, and optional request fields left out when null.
+        private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
+        {
+            DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull
+        };
 
         private readonly HttpClient _httpClient;
 
@@ -30,23 +34,16 @@ namespace PrimePayAPITesting.Services
             _httpClient.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
         }
 
-        public async Task<string> GetMobilePayments(string mobileNumber, string amount, string currency, string provider, string merchantOrderId, CancellationToken cancellation = default)
+        public async Task<string> GetMobilePayments(MobilePaymentRequestDTO requestDTO, CancellationToken cancellation = default)
         {
-            var requestBody = new
-            {
-                mobileNumber,
-                amount,
-                currency,
-                provider,
-                merchantOrderId
-            };
-            var jsonBody = JsonSerializer.Serialize(requestBody);
+            var jsonBody = JsonSerializer.Serialize(requestDTO, JsonOptions);
             using var request = new HttpRequestMessage(HttpMethod.Post, "v1/payments/mobile-money")
             {
                 Content = new StringContent(jsonBody, Encoding.UTF8, "application/json") // sets Content-Type
             };
-            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _apiKey);
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _secretKey);
             request.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString());
+            request.Headers.Add("Secret-key", _secretKey);
 
             using var response = await _httpClient.SendAsync(request, cancellation);
             return await response.Content.ReadAsStringAsync(cancellation);

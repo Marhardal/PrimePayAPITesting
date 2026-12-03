@@ -1,3 +1,4 @@
+using PrimePayAPITesting.DTOs;
 using PrimePayAPITesting.Services;
 using Scalar.AspNetCore;
 
@@ -19,9 +20,9 @@ if (app.Environment.IsDevelopment())
     app.MapScalarApiReference();
 }
 
-app.MapPost("/mobile-payments", async (IMobilePayments mobilePayments, string mobileNumber, string amount, string currency, string provider, string merchantOrderId, CancellationToken ct) =>
+app.MapPost("/mobile-payments", async (IMobilePayments mobilePayments, MobilePaymentRequestDTO request, CancellationToken ct) =>
 {
-    var result = await mobilePayments.GetMobilePayments(mobileNumber, amount, currency, provider, merchantOrderId, ct);
+    var result = await mobilePayments.GetMobilePayments(request, ct);
     return Results.Ok(result);
 });
 
