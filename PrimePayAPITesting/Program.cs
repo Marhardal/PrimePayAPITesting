@@ -11,6 +11,7 @@ builder.Services.AddControllers();
 // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
 builder.Services.AddOpenApi();
 builder.Services.AddHttpClient<IMobilePayments, MobilePayments>();
+builder.Services.AddHttpClient<IRefundPayments, RefundPayments>();
 
 var app = builder.Build();
 
@@ -78,6 +79,24 @@ app.MapGet("/payment/orderid", async (IMobilePayments mobilePayments, string Ord
     try
     {
         var payment = await mobilePayments.GetPaymentByOrderID(OrderID, ct);
+        return Results.Ok(payment);
+    }
+    catch (PrimePayApiException ex)
+    {
+        return PrimePayError(ex);
+    }
+});
+
+app.MapPost("/payment/refunds", async (IRefundPayments refundPayments, string reference, decimal amount = 0m, string reason = "", CancellationToken ct = default) =>
+{
+    if (string.IsNullOrWhiteSpace(reference))
+    {
+        return Results.BadRequest("reference is required.");
+    }
+
+    try
+    {
+        var payment = await refundPayments.RefundPayment(reference, amount, reason, ct);
         return Results.Ok(payment);
     }
     catch (PrimePayApiException ex)

@@ -95,9 +95,7 @@ namespace PrimePayAPITesting.Services
             ArgumentException.ThrowIfNullOrWhiteSpace(OrderID);
 
             // The reference goes in the path; GETs need no body or Idempotency-Key.
-            using var request = new HttpRequestMessage(HttpMethod.Get, "v1/payments/" + Uri.EscapeDataString(OrderID)){
-                Content = new StringContent(OrderID, Encoding.UTF8, "application/json")
-            };
+            using var request = new HttpRequestMessage(HttpMethod.Get, "v1/payments?merchantOrderID=" + Uri.EscapeDataString(OrderID));
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _secretKey);
 
             using var response = await _httpClient.SendAsync(request, cancellation);
