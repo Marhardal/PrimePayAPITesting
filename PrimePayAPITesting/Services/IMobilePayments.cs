@@ -3,5 +3,7 @@
     public interface IMobilePayments
     {
         Task<string> GetMobilePayments(string mobileNumber, string amount, string currency, string provider, string merchantOrderId, CancellationToken cancellation = default);
+
+        Task<List<OperatorsDTO>> Operators();
     }
 }
