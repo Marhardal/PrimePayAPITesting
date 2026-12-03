@@ -8,7 +8,7 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddControllers();
 // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
 builder.Services.AddOpenApi();
-builder.Services.AddScoped<IMobilePayments, MobilePayments>();
+builder.Services.AddHttpClient<IMobilePayments, MobilePayments>();
 
 var app = builder.Build();
 
@@ -19,15 +19,20 @@ if (app.Environment.IsDevelopment())
     app.MapScalarApiReference();
 }
 
-app.MapPost("/mobile-payments", async (IMobilePayments mobilePayments, string mobileNumber, string amount, string currency, string provider, string merchantOrderId) =>
+app.MapPost("/mobile-payments", async (IMobilePayments mobilePayments, string mobileNumber, string amount, string currency, string provider, string merchantOrderId, CancellationToken ct) =>
 {
-    var result = await mobilePayments.GetMobilePayments(mobileNumber, amount, currency, provider, merchantOrderId);
+    var result = await mobilePayments.GetMobilePayments(mobileNumber, amount, currency, provider, merchantOrderId, ct);
     return Results.Ok(result);
 });
 
-app.MapGet("/operators", async (IMobilePayments mobilePayments, string country) =>
+app.MapGet("/operators", async (IMobilePayments mobilePayments, string country, CancellationToken ct) =>
 {
-    var operators = await mobilePayments.Operators(country);
+    if (string.IsNullOrWhiteSpace(country))
+    {
+        return Results.BadRequest("country is required.");
+    }
+
+    var operators = await mobilePayments.Operators(country, ct);
     return Results.Ok(operators);
 });
 
