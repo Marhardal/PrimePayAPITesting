@@ -22,8 +22,15 @@ if (app.Environment.IsDevelopment())
 
 app.MapPost("/mobile-payments", async (IMobilePayments mobilePayments, MobilePaymentRequestDTO request, CancellationToken ct) =>
 {
-    var result = await mobilePayments.GetMobilePayments(request, ct);
-    return Results.Ok(result);
+    try
+    {
+        var result = await mobilePayments.GetMobilePayments(request, ct);
+        return Results.Ok(result);
+    }
+    catch (PrimePayApiException ex)
+    {
+        return PrimePayError(ex);
+    }
 });
 
 app.MapGet("/operators", async (IMobilePayments mobilePayments, string country, CancellationToken ct) =>
@@ -33,8 +40,15 @@ app.MapGet("/operators", async (IMobilePayments mobilePayments, string country, 
         return Results.BadRequest("country is required.");
     }
 
-    var operators = await mobilePayments.Operators(country, ct);
-    return Results.Ok(operators);
+    try
+    {
+        var operators = await mobilePayments.Operators(country, ct);
+        return Results.Ok(operators);
+    }
+    catch (PrimePayApiException ex)
+    {
+        return PrimePayError(ex);
+    }
 });
 
 app.UseHttpsRedirection();
@@ -44,3 +58,10 @@ app.UseAuthorization();
 app.MapControllers();
 
 app.Run();
+
+// Pass PrimePay's status code and error body back to the caller instead of a 500.
+static IResult PrimePayError(PrimePayApiException ex)
+{
+    var statusCode = (int)(ex.StatusCode ?? System.Net.HttpStatusCode.BadGateway);
+    return Results.Json(ex.Error, statusCode: statusCode);
+}

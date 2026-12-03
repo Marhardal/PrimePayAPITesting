@@ -10,7 +10,13 @@ namespace PrimePayAPITesting.DTOs
     DateTimeOffset CreatedAt,
     string? SubMerchantAccountCode,
     string? SubMerchantName,
-    decimal? AggregatorFee);
+    decimal? AggregatorFee,
+    decimal? Fee,
+    DateTimeOffset? CompletedAt
+    //string? SubMerchantAccountCode,
+    //string? subMerchantName,
+    //string? aggregatorFee
+    );
 
     public record MobilePaymentRequestDTO(
     decimal Amount,

@@ -34,7 +34,7 @@ namespace PrimePayAPITesting.Services
             _httpClient.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
         }
 
-        public async Task<string> GetMobilePayments(MobilePaymentRequestDTO requestDTO, CancellationToken cancellation = default)
+        public async Task<MobilePaymentDTO> GetMobilePayments(MobilePaymentRequestDTO requestDTO, CancellationToken cancellation = default)
         {
             var jsonBody = JsonSerializer.Serialize(requestDTO, JsonOptions);
             using var request = new HttpRequestMessage(HttpMethod.Post, "v1/payments/mobile-money")
@@ -46,7 +46,47 @@ namespace PrimePayAPITesting.Services
             request.Headers.Add("Secret-key", _secretKey);
 
             using var response = await _httpClient.SendAsync(request, cancellation);
-            return await response.Content.ReadAsStringAsync(cancellation);
+            var responseBody = await response.Content.ReadAsStringAsync(cancellation);
+
+            if (!response.IsSuccessStatusCode)
+            {
+                throw new PrimePayApiException(response.StatusCode, responseBody, JsonOptions);
+            }
+
+            // Accept either the bare payment object or one wrapped as { "data": { ... } }.
+            using var doc = JsonDocument.Parse(responseBody);
+            var payload = doc.RootElement.TryGetProperty("data", out var data) && data.ValueKind == JsonValueKind.Object
+                ? data
+                : doc.RootElement;
+
+            return payload.Deserialize<MobilePaymentDTO>(JsonOptions)
+                ?? throw new JsonException($"PrimePay returned an empty mobile payment response: {responseBody}");
+        }
+
+        public async Task<MobilePaymentDTO> GetPayment(string refID, CancellationToken cancellation = default)
+        {
+            //var jsonBody = JsonSerializer.Serialize(requestDTO, JsonOptions);
+            using var request = new HttpRequestMessage(HttpMethod.Get, "v1/payments/mobile-money");
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _secretKey);
+            request.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString());
+            //request.Headers.Add("Secret-key", _secretKey);
+
+            using var response = await _httpClient.SendAsync(request, cancellation);
+            var responseBody = await response.Content.ReadAsStringAsync(cancellation);
+
+            if (!response.IsSuccessStatusCode)
+            {
+                throw new PrimePayApiException(response.StatusCode, responseBody, JsonOptions);
+            }
+
+            // Accept either the bare payment object or one wrapped as { "data": { ... } }.
+            using var doc = JsonDocument.Parse(responseBody);
+            var payload = doc.RootElement.TryGetProperty("data", out var data) && data.ValueKind == JsonValueKind.Object
+                ? data
+                : doc.RootElement;
+
+            return payload.Deserialize<MobilePaymentDTO>(JsonOptions)
+                ?? throw new JsonException($"PrimePay returned an empty mobile payment response: {responseBody}");
         }
 
         public async Task<List<OperatorDTO>> Operators(string country, CancellationToken cancellation = default)
@@ -62,10 +102,7 @@ namespace PrimePayAPITesting.Services
             if (!response.IsSuccessStatusCode)
             {
                 var errorBody = await response.Content.ReadAsStringAsync(cancellation);
-                throw new HttpRequestException(
-                    $"PrimePay operators request failed ({(int)response.StatusCode} {response.StatusCode}): {errorBody}",
-                    null,
-                    response.StatusCode);
+                throw new PrimePayApiException(response.StatusCode, errorBody, JsonOptions);
             }
 
             // PrimePay wraps the list: { "data": [ ... ] }
