@@ -1,4 +1,5 @@
 ﻿using System.Net.Http.Headers;
+using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
 using PrimePayAPITesting.DTOs;
@@ -70,36 +71,9 @@ namespace PrimePayAPITesting.Services
                     response.StatusCode);
             }
 
-            await using var stream = await response.Content.ReadAsStreamAsync(cancellation);
-            using var doc = await JsonDocument.ParseAsync(stream, cancellationToken: cancellation);
-
-            var list = FindOperatorArray(doc.RootElement)
-                ?? throw new JsonException($"Unexpected operators response shape: {doc.RootElement.GetRawText()}");
-
-            return list.Deserialize<List<OperatorDTO>>(JsonOptions) ?? new List<OperatorDTO>();
-        }
-
-        // TODO: once the real PrimePay response shape is confirmed, replace this with a typed
-        // envelope (e.g. record ApiResponse<T>(T Data)) and ReadFromJsonAsync.
-        private static JsonElement? FindOperatorArray(JsonElement root)
-        {
-            if (root.ValueKind == JsonValueKind.Array)
-            {
-                return root;
-            }
-
-            if (root.ValueKind == JsonValueKind.Object)
-            {
-                foreach (var prop in root.EnumerateObject())
-                {
-                    if (prop.Value.ValueKind == JsonValueKind.Array)
-                    {
-                        return prop.Value;
-                    }
-                }
-            }
-
-            return null;
+            // PrimePay wraps the list: { "data": [ ... ] }
+            var result = await response.Content.ReadFromJsonAsync<ApiResponse<List<OperatorDTO>>>(JsonOptions, cancellation);
+            return result?.Data ?? new List<OperatorDTO>();
         }
     }
 }
