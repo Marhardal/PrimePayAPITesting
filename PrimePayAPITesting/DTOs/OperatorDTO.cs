@@ -1,6 +1,6 @@
 ﻿namespace PrimePayAPITesting.DTOs
 {
-    public record Provider(
+    public record OperatorDTO(
     string RefId,
     string Name,
     string ShortCode,

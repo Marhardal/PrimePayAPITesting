@@ -1,3 +1,5 @@
+using PrimePayAPITesting.Services;
+
 var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
@@ -13,6 +15,18 @@ if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
 }
+
+app.MapPost("/mobile-payments", async (IMobilePayments mobilePayments, string mobileNumber, string amount, string currency, string provider, string merchantOrderId) =>
+{
+    var result = await mobilePayments.GetMobilePayments(mobileNumber, amount, currency, provider, merchantOrderId);
+    return Results.Ok(result);
+});
+
+app.MapPost("/operators", async (IMobilePayments mobilePayments, string country) =>
+{
+    var operators = await mobilePayments.Operators(country);
+    return Results.Ok(operators);
+});
 
 app.UseHttpsRedirection();
 
