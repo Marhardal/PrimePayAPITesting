@@ -33,6 +33,33 @@ namespace PrimePayAPITesting.Services
             _httpClient.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
         }
 
+        public async Task<MobilePaymentDTO> GetRefund(string reference, CancellationToken cancellation = default)
+        {
+            ArgumentException.ThrowIfNullOrWhiteSpace(reference);
+
+            // The reference goes in the path; GETs need no body or Idempotency-Key.
+            //string 
+            using var request = new HttpRequestMessage(HttpMethod.Get, "v1/refunds/" + Uri.EscapeDataString(reference));
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _secretKey);
+
+            using var response = await _httpClient.SendAsync(request, cancellation);
+            var responseBody = await response.Content.ReadAsStringAsync(cancellation);
+
+            if (!response.IsSuccessStatusCode)
+            {
+                throw new PrimePayApiException(response.StatusCode, responseBody, JsonOptions);
+            }
+
+            // Accept either the bare payment object or one wrapped as { "data": { ... } }.
+            using var doc = JsonDocument.Parse(responseBody);
+            var payload = doc.RootElement.TryGetProperty("data", out var data) && data.ValueKind == JsonValueKind.Object
+                ? data
+                : doc.RootElement;
+
+            return payload.Deserialize<MobilePaymentDTO>(JsonOptions)
+                ?? throw new JsonException($"PrimePay returned an empty mobile payment response: {responseBody}");
+        }
+
         public async Task<MobilePaymentDTO> RefundPayment(string reference, decimal amount = 0, string reason = "", CancellationToken cancellation = default)
         {
             var jsonBody = JsonSerializer.Serialize(new { amount, reason });
