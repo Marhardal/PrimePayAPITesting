@@ -139,6 +139,23 @@ app.MapGet("/transfers/account", async (ITransfers transfers, string accountCode
     }
 });
 
+app.MapGet("/transfer", async (ITransfers transfers, string reference, CancellationToken ct) => {
+    if (string.IsNullOrWhiteSpace(reference))
+    {
+        return Results.BadRequest("Reference is required.");
+    }
+
+    try
+    {
+        var transfer = await transfers.GetTransfer(reference, ct);
+        return Results.Ok(transfer);
+    }
+    catch (PrimePayApiException ex)
+    {
+        return PrimePayError(ex);
+    }
+});
+
 app.MapGet("/transfers/wallet/account", async (ITransfers transfers, string phone, CancellationToken ct) => {
     if (string.IsNullOrWhiteSpace(phone))
     {

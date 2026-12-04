@@ -46,6 +46,16 @@ namespace PrimePayAPITesting.Services
                 cancellation);
         }
 
+        public Task<MobilePaymentDTO> GetTransfer(string reference, CancellationToken cancellation = default)
+        {
+            ArgumentException.ThrowIfNullOrWhiteSpace(reference);
+
+            return GetAsync<MobilePaymentDTO>(
+                "v1/transfers/" + Uri.EscapeDataString(reference),
+                "transfer",
+                cancellation);
+        }
+
         public Task<MobilePaymentDTO> TransferPayment(TransferDTO transfer, CancellationToken cancellation = default)
         {
             ArgumentNullException.ThrowIfNull(transfer);

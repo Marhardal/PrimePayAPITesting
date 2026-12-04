@@ -11,5 +11,7 @@ namespace PrimePayAPITesting.Services
         Task<MobilePaymentDTO> TransferPayment(TransferDTO transfer, CancellationToken cancellation = default);
 
         Task<MobilePaymentDTO> TransferPaymentToWallet(TransferToWalletDTO transfer, CancellationToken cancellation = default);
+
+        Task<MobilePaymentDTO> GetTransfer(string reference, CancellationToken cancellation = default);
     }
 }
