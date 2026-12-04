@@ -30,8 +30,7 @@ namespace PrimePayAPITesting.Services
         {
             ArgumentException.ThrowIfNullOrWhiteSpace(accountCode);
 
-            // The account code goes in the path; GETs need no body or Idempotency-Key.
-            //string 
+            // The account code goes in the query string; GETs need no body or Idempotency-Key.
             using var request = new HttpRequestMessage(HttpMethod.Get, "v1/transfers/merchant-account/recipient?accountCode=" + Uri.EscapeDataString(accountCode));
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _secretKey);
 
@@ -43,15 +42,14 @@ namespace PrimePayAPITesting.Services
                 throw new PrimePayApiException(response.StatusCode, responseBody, JsonOptions);
             }
 
-            // Accept either the bare payment object or one wrapped as { "data": { ... } }.
+            // Accept either the bare account object or one wrapped as { "data": { ... } }.
             using var doc = JsonDocument.Parse(responseBody);
             var payload = doc.RootElement.TryGetProperty("data", out var data) && data.ValueKind == JsonValueKind.Object
                 ? data
                 : doc.RootElement;
 
             return payload.Deserialize<TransferDTO>(JsonOptions)
-                ?? throw new JsonException($"PrimePay returned an empty mobile payment response: {responseBody}");
+                ?? throw new JsonException($"PrimePay returned an empty merchant account response: {responseBody}");
         }
-    
     }
 }

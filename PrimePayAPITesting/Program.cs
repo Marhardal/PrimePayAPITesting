@@ -131,8 +131,8 @@ app.MapGet("/transfers/account", async (ITransfers transfers, string accountCode
 
     try
     {
-        var payment = await transfers.GetMerchantAccount(accountCode, ct);
-        return Results.Ok(payment);
+        var account = await transfers.GetMerchantAccount(accountCode, ct);
+        return Results.Ok(account);
     }
     catch (PrimePayApiException ex)
     {
