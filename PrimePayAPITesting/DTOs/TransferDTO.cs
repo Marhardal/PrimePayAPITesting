@@ -8,8 +8,8 @@
         );
 
     public record WalletDTO(
-        string phone,
-        string name,
-        string canReceive
+        string Phone,
+        string Name,
+        bool CanReceive
         );
 }
