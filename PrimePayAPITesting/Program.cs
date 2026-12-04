@@ -105,7 +105,6 @@ app.MapGet("/payment/refund", async (IRefundPayments refundPayments, string refe
     }
 });
 
-
 app.MapGet("/payment/refundable", async (IRefundPayments refundPayments, string referenceID, CancellationToken ct) => {
     if (string.IsNullOrWhiteSpace(referenceID))
     {
@@ -168,6 +167,24 @@ app.MapPost("/payment/refunds", async (IRefundPayments refundPayments, string re
     {
         var payment = await refundPayments.RefundPayment(reference, amount, reason, ct);
         return Results.Ok(payment);
+    }
+    catch (PrimePayApiException ex)
+    {
+        return PrimePayError(ex);
+    }
+});
+
+app.MapPost("/merchant/transfer", async (ITransfers transfers, TransferDTO transferDTO, CancellationToken ct = default) =>
+{
+    //if (string.IsNullOrWhiteSpace(reference))
+    //{
+    //    return Results.BadRequest("reference is required.");
+    //}
+
+    try
+    {
+        var results = await transfers.TransferPayment(transferDTO, ct);
+        return Results.Ok(results);
     }
     catch (PrimePayApiException ex)
     {

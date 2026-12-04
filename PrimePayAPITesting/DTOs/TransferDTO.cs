@@ -1,6 +1,6 @@
 ﻿namespace PrimePayAPITesting.DTOs
 {
-    public record TransferDTO(
+    public record AccountDTO(
         string AccountCode,
         string AccountName,
         string MerchantName,
@@ -11,5 +11,12 @@
         string Phone,
         string Name,
         bool CanReceive
+        );
+
+    public record TransferDTO(
+        string Amount,
+        string Currency,
+        string AccountCode,
+        string? Description
         );
 }
