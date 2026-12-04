@@ -1,6 +1,5 @@
 ﻿using PrimePayAPITesting.DTOs;
 using System.Net.Http.Headers;
-using System.Security.Cryptography.Xml;
 using System.Text;
 using System.Text.Json;
 
@@ -82,12 +81,12 @@ namespace PrimePayAPITesting.Services
 
         public async Task<MobilePaymentDTO> TransferPayment(TransferDTO transfer, CancellationToken cancellation = default)
         {
-            var jsonBody = JsonSerializer.Serialize(transfer);
+            ArgumentNullException.ThrowIfNull(transfer);
 
-            string url = $"v1/transfers/merchant-account";
+            // Web defaults give PrimePay the camelCase property names it expects.
+            var jsonBody = JsonSerializer.Serialize(transfer, JsonOptions);
 
-            //var jsonBody = JsonSerializer.Serialize(requestDTO, JsonOptions);
-            using var request = new HttpRequestMessage(HttpMethod.Post, url)
+            using var request = new HttpRequestMessage(HttpMethod.Post, "v1/transfers/merchant-account")
             {
                 Content = new StringContent(jsonBody, Encoding.UTF8, "application/json") // sets Content-Type
             };
@@ -103,14 +102,14 @@ namespace PrimePayAPITesting.Services
                 throw new PrimePayApiException(response.StatusCode, responseBody, JsonOptions);
             }
 
-            // Accept either the bare payment object or one wrapped as { "data": { ... } }.
+            // Accept either the bare transfer object or one wrapped as { "data": { ... } }.
             using var doc = JsonDocument.Parse(responseBody);
             var payload = doc.RootElement.TryGetProperty("data", out var data) && data.ValueKind == JsonValueKind.Object
                 ? data
                 : doc.RootElement;
 
             return payload.Deserialize<MobilePaymentDTO>(JsonOptions)
-                ?? throw new JsonException($"PrimePay returned an empty mobile payment response: {responseBody}");
+                ?? throw new JsonException($"PrimePay returned an empty transfer response: {responseBody}");
         }
     }
 }

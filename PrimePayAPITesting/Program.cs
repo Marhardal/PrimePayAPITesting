@@ -176,10 +176,20 @@ app.MapPost("/payment/refunds", async (IRefundPayments refundPayments, string re
 
 app.MapPost("/merchant/transfer", async (ITransfers transfers, TransferDTO transferDTO, CancellationToken ct = default) =>
 {
-    //if (string.IsNullOrWhiteSpace(reference))
-    //{
-    //    return Results.BadRequest("reference is required.");
-    //}
+    if (string.IsNullOrWhiteSpace(transferDTO.AccountCode))
+    {
+        return Results.BadRequest("Account Code is required.");
+    }
+
+    if (string.IsNullOrWhiteSpace(transferDTO.Amount))
+    {
+        return Results.BadRequest("Amount is required.");
+    }
+
+    if (string.IsNullOrWhiteSpace(transferDTO.Currency))
+    {
+        return Results.BadRequest("Currency is required.");
+    }
 
     try
     {
