@@ -202,6 +202,34 @@ app.MapPost("/merchant/transfer", async (ITransfers transfers, TransferDTO trans
     }
 });
 
+app.MapPost("/wallet/transfer", async (ITransfers transfers, TransferToWalletDTO transferDTO, CancellationToken ct = default) =>
+{
+    if (string.IsNullOrWhiteSpace(transferDTO.Phone))
+    {
+        return Results.BadRequest("Phone is required.");
+    }
+
+    if (string.IsNullOrWhiteSpace(transferDTO.Amount))
+    {
+        return Results.BadRequest("Amount is required.");
+    }
+
+    if (string.IsNullOrWhiteSpace(transferDTO.Currency))
+    {
+        return Results.BadRequest("Currency is required.");
+    }
+
+    try
+    {
+        var results = await transfers.TransferPaymentToWallet(transferDTO, ct);
+        return Results.Ok(results);
+    }
+    catch (PrimePayApiException ex)
+    {
+        return PrimePayError(ex);
+    }
+});
+
 app.UseHttpsRedirection();
 
 app.UseAuthorization();
