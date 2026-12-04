@@ -18,7 +18,6 @@ namespace PrimePayAPITesting.Services
         public Transfers(HttpClient httpClient, IConfiguration configuration)
         {
             var baseUrl = configuration.GetValue<string>("PrimePay:BaseUrl") ?? throw new ArgumentNullException("PrimePay:BaseUrl");
-            //_apiKey = configuration.GetValue<string>("PrimePay:ApiKey") ?? throw new ArgumentNullException("PrimePay:ApiKey");
             _secretKey = configuration.GetValue<string>("PrimePay:SecretKey") ?? throw new ArgumentNullException("PrimePay:SecretKey");
 
             _httpClient = httpClient;
@@ -27,73 +26,67 @@ namespace PrimePayAPITesting.Services
             _httpClient.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
         }
 
-        public async Task<AccountDTO> GetMerchantAccount(string accountCode, CancellationToken cancellation = default)
+        public Task<AccountDTO> GetMerchantAccount(string accountCode, CancellationToken cancellation = default)
         {
             ArgumentException.ThrowIfNullOrWhiteSpace(accountCode);
 
-            // The account code goes in the query string; GETs need no body or Idempotency-Key.
-            using var request = new HttpRequestMessage(HttpMethod.Get, "v1/transfers/merchant-account/recipient?accountCode=" + Uri.EscapeDataString(accountCode));
-            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _secretKey);
-
-            using var response = await _httpClient.SendAsync(request, cancellation);
-            var responseBody = await response.Content.ReadAsStringAsync(cancellation);
-
-            if (!response.IsSuccessStatusCode)
-            {
-                throw new PrimePayApiException(response.StatusCode, responseBody, JsonOptions);
-            }
-
-            // Accept either the bare account object or one wrapped as { "data": { ... } }.
-            using var doc = JsonDocument.Parse(responseBody);
-            var payload = doc.RootElement.TryGetProperty("data", out var data) && data.ValueKind == JsonValueKind.Object
-                ? data
-                : doc.RootElement;
-
-            return payload.Deserialize<AccountDTO>(JsonOptions)
-                ?? throw new JsonException($"PrimePay returned an empty merchant account response: {responseBody}");
+            return GetAsync<AccountDTO>(
+                "v1/transfers/merchant-account/recipient?accountCode=" + Uri.EscapeDataString(accountCode),
+                "merchant account",
+                cancellation);
         }
 
-        public async Task<WalletDTO> GetWallet(string phone, CancellationToken cancellation = default)
+        public Task<WalletDTO> GetWallet(string phone, CancellationToken cancellation = default)
         {
             ArgumentException.ThrowIfNullOrWhiteSpace(phone);
 
-            // The phone number goes in the query string; GETs need no body or Idempotency-Key.
-            using var request = new HttpRequestMessage(HttpMethod.Get, "v1/transfers/wallet/recipient?phone=" + Uri.EscapeDataString(phone));
-            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _secretKey);
-
-            using var response = await _httpClient.SendAsync(request, cancellation);
-            var responseBody = await response.Content.ReadAsStringAsync(cancellation);
-
-            if (!response.IsSuccessStatusCode)
-            {
-                throw new PrimePayApiException(response.StatusCode, responseBody, JsonOptions);
-            }
-
-            // Accept either the bare wallet object or one wrapped as { "data": { ... } }.
-            using var doc = JsonDocument.Parse(responseBody);
-            var payload = doc.RootElement.TryGetProperty("data", out var data) && data.ValueKind == JsonValueKind.Object
-                ? data
-                : doc.RootElement;
-
-            return payload.Deserialize<WalletDTO>(JsonOptions)
-                ?? throw new JsonException($"PrimePay returned an empty wallet recipient response: {responseBody}");
+            return GetAsync<WalletDTO>(
+                "v1/transfers/wallet/recipient?phone=" + Uri.EscapeDataString(phone),
+                "wallet recipient",
+                cancellation);
         }
 
-        public async Task<MobilePaymentDTO> TransferPayment(TransferDTO transfer, CancellationToken cancellation = default)
+        public Task<MobilePaymentDTO> TransferPayment(TransferDTO transfer, CancellationToken cancellation = default)
         {
             ArgumentNullException.ThrowIfNull(transfer);
 
-            // Web defaults give PrimePay the camelCase property names it expects.
-            var jsonBody = JsonSerializer.Serialize(transfer, JsonOptions);
+            return PostAsync<MobilePaymentDTO>("v1/transfers/merchant-account", transfer, "merchant transfer", cancellation);
+        }
 
-            using var request = new HttpRequestMessage(HttpMethod.Post, "v1/transfers/merchant-account")
+        public Task<MobilePaymentDTO> TransferPaymentToWallet(TransferToWalletDTO transfer, CancellationToken cancellation = default)
+        {
+            ArgumentNullException.ThrowIfNull(transfer);
+
+            return PostAsync<MobilePaymentDTO>("v1/transfers/wallet", transfer, "wallet transfer", cancellation);
+        }
+
+        // GETs need no body or Idempotency-Key.
+        private async Task<T> GetAsync<T>(string url, string description, CancellationToken cancellation)
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Get, url);
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _secretKey);
+
+            return await SendAsync<T>(request, description, cancellation);
+        }
+
+        private async Task<T> PostAsync<T>(string url, object body, string description, CancellationToken cancellation)
+        {
+            // Web defaults give PrimePay the camelCase property names it expects.
+            var jsonBody = JsonSerializer.Serialize(body, body.GetType(), JsonOptions);
+
+            using var request = new HttpRequestMessage(HttpMethod.Post, url)
             {
-                Content = new StringContent(jsonBody, Encoding.UTF8, "application/json") // sets Content-Type
+                Content = new StringContent(jsonBody, Encoding.UTF8, "application/json")
             };
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _secretKey);
             request.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString());
             request.Headers.Add("Secret-key", _secretKey);
 
+            return await SendAsync<T>(request, description, cancellation);
+        }
+
+        private async Task<T> SendAsync<T>(HttpRequestMessage request, string description, CancellationToken cancellation)
+        {
             using var response = await _httpClient.SendAsync(request, cancellation);
             var responseBody = await response.Content.ReadAsStringAsync(cancellation);
 
@@ -102,14 +95,14 @@ namespace PrimePayAPITesting.Services
                 throw new PrimePayApiException(response.StatusCode, responseBody, JsonOptions);
             }
 
-            // Accept either the bare transfer object or one wrapped as { "data": { ... } }.
+            // Accept either the bare object or one wrapped as { "data": { ... } }.
             using var doc = JsonDocument.Parse(responseBody);
             var payload = doc.RootElement.TryGetProperty("data", out var data) && data.ValueKind == JsonValueKind.Object
                 ? data
                 : doc.RootElement;
 
-            return payload.Deserialize<MobilePaymentDTO>(JsonOptions)
-                ?? throw new JsonException($"PrimePay returned an empty transfer response: {responseBody}");
+            return payload.Deserialize<T>(JsonOptions)
+                ?? throw new JsonException($"PrimePay returned an empty {description} response: {responseBody}");
         }
     }
 }

@@ -19,4 +19,11 @@
         string AccountCode,
         string? Description
         );
+
+    public record TransferToWalletDTO(
+        string Amount,
+        string Currency,
+        string Phone,
+        string? Description
+        );
 }
