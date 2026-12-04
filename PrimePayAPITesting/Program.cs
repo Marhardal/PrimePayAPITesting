@@ -12,6 +12,7 @@ builder.Services.AddControllers();
 builder.Services.AddOpenApi();
 builder.Services.AddHttpClient<IMobilePayments, MobilePayments>();
 builder.Services.AddHttpClient<IRefundPayments, RefundPayments>();
+builder.Services.AddHttpClient<ITransfers, Transfers>();
 
 var app = builder.Build();
 
@@ -114,6 +115,23 @@ app.MapGet("/payment/refundable", async (IRefundPayments refundPayments, string 
     try
     {
         var payment = await refundPayments.GetRefundable(referenceID, ct);
+        return Results.Ok(payment);
+    }
+    catch (PrimePayApiException ex)
+    {
+        return PrimePayError(ex);
+    }
+});
+
+app.MapGet("/transfers/account", async (ITransfers transfers, string accountCode, CancellationToken ct) => {
+    if (string.IsNullOrWhiteSpace(accountCode))
+    {
+        return Results.BadRequest("Account Code is required.");
+    }
+
+    try
+    {
+        var payment = await transfers.GetMerchantAccount(accountCode, ct);
         return Results.Ok(payment);
     }
     catch (PrimePayApiException ex)
